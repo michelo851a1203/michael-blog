@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container narrow">
+  <nav class="breadcrumb" aria-label="麵包屑">
+    <ol>
+      <li><a href="/">首頁</a></li>
+      <li><span aria-current="page">標籤</span></li>
+    </ol>
+  </nav>
+  <header class="page-header">
+    <h1 class="page-title" tabindex="-1">所有標籤</h1>
+    <p class="page-lede">依主題瀏覽文章,數字代表該主題的文章數量。</p>
+  </header>
+  <div class="surface">
+  {%- if tags.is_empty() %}
+    <p class="empty">目前還沒有任何標籤。</p>
+  {%- else %}
+    <ul class="tag-list tag-cloud tag-cloud-lg">
+      {%- for (t, n) in tags %}
+      <li><a class="tag" href="{{ t.url }}">#{{ t.name }} <span class="tag-count">{{ n }}<span class="visually-hidden"> 篇</span></span></a></li>
+      {%- endfor %}
+    </ul>
+  {%- endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ page.title }}</title>
+<meta name="description" content="{{ page.description }}">
+<meta name="robots" content="{{ page.robots }}">
+<meta name="author" content="{{ site.author }}">
+<link rel="canonical" href="{{ page.canonical }}">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6b8c8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1230" media="(prefers-color-scheme: dark)">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"allowScriptTags":false,"selfRequestsOnly":true,"historyCacheSize":0,"refreshOnHistoryMiss":true,"scrollIntoViewOnBoost":false}'>
+<meta property="og:site_name" content="{{ site.name }}">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:type" content="{{ page.og_type }}">
+<meta property="og:title" content="{{ page.title }}">
+<meta property="og:description" content="{{ page.description }}">
+<meta property="og:url" content="{{ page.canonical }}">
+<meta property="og:image" content="{{ page.og_image }}">
+<meta property="og:image:alt" content="{{ page.og_image_alt }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ page.title }}">
+<meta name="twitter:description" content="{{ page.description }}">
+<meta name="twitter:image" content="{{ page.og_image }}">
+{%- if let Some(p) = page.published %}
+<meta property="article:published_time" content="{{ p }}">
+<meta property="article:author" content="{{ site.author }}">
+{%- endif %}
+{%- if let Some(m) = page.modified %}
+<meta property="article:modified_time" content="{{ m }}">
+{%- endif %}
+{%- for t in page.tags %}
+<meta property="article:tag" content="{{ t }}">
+{%- endfor %}
+<link rel="alternate" type="application/atom+xml" title="{{ site.name }}" href="/feed.xml">
+{%- if let Some(md) = page.markdown_alt %}
+<link rel="alternate" type="text/markdown" title="Markdown" href="{{ md }}">
+{%- endif %}
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/static/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+{%- if page.preload_avatar %}
+<link rel="preload" as="image" type="image/avif" href="{{ site.avatar.avif_1x }}" imagesrcset="{{ site.avatar.avif_1x }} 1x, {{ site.avatar.avif_2x }} 2x" fetchpriority="high">
+{%- endif %}
+<script>{{ site.head_script|safe }}</script>
+<style>{{ site.css|safe }}</style>
+{%- if !page.json_ld.is_empty() %}
+<script type="application/ld+json">{{ page.json_ld|safe }}</script>
+{%- endif %}
+<script src="{{ site.htmx_url }}" defer></script>
+<script src="{{ site.app_url }}" defer data-shaders="{{ site.shaders_url }}"></script>
+</head>
+<body class="{{ page.body_class }}" hx-boost="true" hx-target="#main" hx-select="#main" hx-swap="outerHTML transition:true" hx-select-oob="#primary-nav">
+<a class="skip-link" href="#main">跳到主要內容</a>
+<div class="sky" aria-hidden="true">
+  <canvas class="sky-shader" id="sky-shader"></canvas>
+  <canvas class="sky-scene" id="sky-scene" width="320" height="180"></canvas>
+</div>
+<div class="progress" aria-hidden="true"></div>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/">
+      <picture>
+        <source type="image/avif" srcset="{{ site.avatar.small_avif }} 1x, {{ site.avatar.avif_1x }} 2x">
+        <img class="brand-avatar" src="{{ site.avatar.small_webp }}" width="40" height="40" alt="">
+      </picture>
+      <span class="brand-text"><span class="brand-main">蘋果章魚</span> <span class="brand-sub">MichaelHo 的技術手記</span></span>
+      <span class="visually-hidden">(回首頁)</span>
+    </a>
+    <nav id="primary-nav" class="primary-nav" aria-label="主要導覽">
+      <ul>
+        <li><a href="/"{% if page.is_nav("home") %} aria-current="page"{% endif %}>文章</a></li>
+        <li><a href="/tags"{% if page.is_nav("tags") %} aria-current="page"{% endif %}>標籤</a></li>
+        <li><a href="/about"{% if page.is_nav("about") %} aria-current="page"{% endif %}>關於</a></li>
+      </ul>
+    </nav>
+    {% include "partials/settings.html" %}
+  </div>
+</header>
+<main id="main" class="main {{ page.body_class }}" tabindex="-1" data-title="{{ page.title }}">
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <p class="footer-title">{{ site.name }}</p>
+      <p>以 Rust、Axum 與 htmx 打造,文章以 Markdown 撰寫。</p>
+    </div>
+    <nav aria-label="頁尾連結">
+      <ul class="footer-links">
+        <li><a href="/feed.xml">RSS / Atom 訂閱</a></li>
+        <li><a href="/sitemap.xml">網站地圖</a></li>
+        <li><a href="/llms.txt">llms.txt</a></li>
+        {%- for (name, url) in site.author_links %}
+        <li><a href="{{ url }}" rel="me noopener">{{ name }}</a></li>
+        {%- endfor %}
+      </ul>
+    </nav>
+    <p class="copyright"><small>© {{ site.year }} {{ site.author }}(蘋果章魚)</small></p>
+  </div>
+</footer>
+<div id="announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

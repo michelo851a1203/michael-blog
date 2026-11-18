@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container narrow">
+  <section class="surface error-card" aria-labelledby="error-title">
+    <p class="error-code" aria-hidden="true">{{ code }}</p>
+    <h1 class="page-title" id="error-title" tabindex="-1">{{ heading }}</h1>
+    <p>{{ message }}</p>
+    <p><a class="btn btn-primary" href="/">回到首頁</a> <a class="btn" href="/search">搜尋文章</a></p>
+  </section>
+</div>
+{% endblock %}

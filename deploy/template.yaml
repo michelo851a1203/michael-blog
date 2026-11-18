@@ -1,0 +1,140 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: 蘋果章魚 MichaelHo 的技術手記 — Rust/Axum blog on Lambda + API Gateway (HTTP API), Markdown in S3.
+
+Parameters:
+  ContentBucketName:
+    Type: String
+    Description: S3 bucket that holds posts/*.md, pages/about.md and media/*. Created by this stack.
+  ContentPrefix:
+    Type: String
+    Default: ''
+    Description: Optional key prefix inside the bucket, e.g. "blog/" (leave empty for the bucket root).
+  SiteUrl:
+    Type: String
+    Description: Public origin used for canonical URLs, sitemap and feeds, e.g. https://blog.example.com
+  CacheTtlSecs:
+    Type: Number
+    Default: 60
+    Description: Seconds the parsed post catalog is reused before S3 is listed again (0 = every request).
+  AdsenseClient:
+    Type: String
+    Default: ''
+    Description: Optional AdSense publisher id (ca-pub-xxxxxxxxxxxxxxxx). Empty disables ads.
+  AdsenseSlotArticle:
+    Type: String
+    Default: ''
+  AdsenseSlotList:
+    Type: String
+    Default: ''
+  AuthorLinks:
+    Type: String
+    Default: ''
+    Description: Optional "GitHub=https://github.com/you,X=https://x.com/you"
+  CustomDomainName:
+    Type: String
+    Default: ''
+    Description: Optional custom domain (e.g. blog.example.com). Requires CertificateArn in the same region.
+  CertificateArn:
+    Type: String
+    Default: ''
+
+Conditions:
+  HasDomain: !Not [!Equals [!Ref CustomDomainName, '']]
+
+Globals:
+  Function:
+    Timeout: 15
+    MemorySize: 512
+    Architectures: [arm64]
+    Runtime: provided.al2023
+    Handler: bootstrap
+
+Resources:
+  ContentBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref ContentBucketName
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      Domain: !If
+        - HasDomain
+        - DomainName: !Ref CustomDomainName
+          CertificateArn: !Ref CertificateArn
+          EndpointConfiguration: REGIONAL
+        - !Ref AWS::NoValue
+
+  BlogFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: rust-cargolambda
+      BuildProperties:
+        Binary: blog
+    Properties:
+      CodeUri: ..
+      Description: Renders the blog (Axum) from Markdown in S3
+      Environment:
+        Variables:
+          RUST_LOG: info,aws=warn
+          SITE_URL: !Ref SiteUrl
+          S3_BUCKET: !Ref ContentBucket
+          S3_PREFIX: !Ref ContentPrefix
+          CACHE_TTL_SECS: !Ref CacheTtlSecs
+          ADSENSE_CLIENT: !Ref AdsenseClient
+          ADSENSE_SLOT_ARTICLE: !Ref AdsenseSlotArticle
+          ADSENSE_SLOT_LIST: !Ref AdsenseSlotList
+          AUTHOR_LINKS: !Ref AuthorLinks
+          AWS_LAMBDA_HTTP_IGNORE_STAGE_IN_PATH: 'true'
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref ContentBucket
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /
+            Method: GET
+        Proxy:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: '/{proxy+}'
+            Method: GET
+        Head:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: '/{proxy+}'
+            Method: HEAD
+
+  BlogFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${BlogFunction}
+      RetentionInDays: 30
+
+Outputs:
+  ApiUrl:
+    Description: Default API Gateway URL
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/
+  ContentBucket:
+    Value: !Ref ContentBucket
+  CustomDomainUrl:
+    Condition: HasDomain
+    Description: Point your DNS (ALIAS/CNAME) at the API Gateway domain shown under "Custom domain names" in the console
+    Value: !Sub https://${CustomDomainName}/

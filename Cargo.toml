@@ -1,0 +1,37 @@
+[package]
+name = "blog"
+version = "0.1.0"
+edition = "2024"
+description = "蘋果章魚 MichaelHo 的技術手記 — Axum + htmx blog served from AWS Lambda, posts stored as Markdown in S3"
+default-run = "blog"
+
+[dependencies]
+anyhow = "1.0.104"
+askama = "0.16.1"
+aws-config = { version = "1.13.3", features = ["behavior-version-latest"] }
+aws-sdk-s3 = "1.160.0"
+axum = "0.8.9"
+base64 = "0.23.1"
+lambda_http = "1.3.2"
+pulldown-cmark = "0.13.6"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.1"
+syntect = { version = "5.3.0", default-features = false, features = ["default-fancy"] }
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros", "serde"] }
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync", "fs", "net", "signal"] }
+tower-http = { version = "0.7.1", features = ["compression-br", "compression-gzip", "set-header", "trace", "timeout"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
+two-face = { version = "0.5.2", default-features = false, features = ["syntect-fancy"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

@@ -1,0 +1,18 @@
+<li class="post-card">
+  <article aria-labelledby="t-{{ card.slug }}">
+    <h3 class="post-card-title" id="t-{{ card.slug }}"><a href="{{ card.url }}">{{ card.title }}</a></h3>
+    <p class="post-card-desc">{{ card.description }}</p>
+    <div class="post-card-meta">
+      <time datetime="{{ card.date_iso }}">{{ card.date_human }}</time>
+      <span aria-hidden="true">·</span>
+      <span>閱讀約 {{ card.reading_minutes }} 分鐘</span>
+    </div>
+    {%- if !card.tags.is_empty() %}
+    <ul class="tag-list">
+      {%- for t in card.tags %}
+      <li><a class="tag" href="{{ t.url }}">#{{ t.name }}</a></li>
+      {%- endfor %}
+    </ul>
+    {%- endif %}
+  </article>
+</li>

@@ -1,0 +1,12 @@
+# Copy to deploy/samconfig.toml and adjust. `make deploy` uses it.
+version = 0.1
+[default.deploy.parameters]
+stack_name = "apple-octopus-blog"
+region = "ap-northeast-1"
+capabilities = "CAPABILITY_IAM"
+resolve_s3 = true
+parameter_overrides = [
+  "ContentBucketName=apple-octopus-blog-content",
+  "SiteUrl=https://blog.example.com",
+  "CacheTtlSecs=60",
+]

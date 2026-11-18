@@ -1,0 +1,10 @@
+/target
+node_modules/
+/e2e/test-results/
+/e2e/report/
+/e2e/screenshots/
+/e2e/lighthouse-reports/
+/deploy/.aws-sam/
+/deploy/samconfig.toml
+.DS_Store
+.env

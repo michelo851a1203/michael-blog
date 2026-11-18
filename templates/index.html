@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero" aria-labelledby="site-title">
+  <div class="hero-card">
+    <picture class="hero-avatar">
+      <source type="image/avif" srcset="{{ site.avatar.avif_1x }} 1x, {{ site.avatar.avif_2x }} 2x">
+      <source type="image/webp" srcset="{{ site.avatar.webp_1x }} 1x, {{ site.avatar.webp_2x }} 2x">
+      <img src="{{ site.avatar.jpg }}" width="160" height="160" fetchpriority="high" decoding="async" alt="作者頭像:一顆長著章魚觸手、笑咪咪的紅蘋果">
+    </picture>
+    <div class="hero-text">
+      <h1 class="hero-title" id="site-title" tabindex="-1"><span class="hero-title-main">蘋果章魚</span> <span class="hero-title-en">MichaelHo</span> <span class="hero-title-tail">的技術手記</span></h1>
+      <p class="hero-lede">{{ site.description }}</p>
+      <ul class="hero-stats">
+        <li><strong>{{ total }}</strong> 篇文章</li>
+        <li><strong>{{ tags.len() }}</strong> 個主題標籤</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="layout-home">
+  <section class="post-section" aria-labelledby="posts-heading">
+    <div class="section-head">
+      <h2 id="posts-heading" class="section-title">最新文章</h2>
+      <search class="search">
+        <form action="/search" method="get" role="search" aria-label="搜尋文章"
+              hx-get="/search" hx-trigger="input changed delay:350ms from:find input, submit"
+              hx-target="#post-list" hx-select="#post-list" hx-swap="outerHTML" hx-push-url="false" hx-select-oob="none">
+          <label for="q" class="search-label">搜尋文章</label>
+          <div class="search-field">
+            <input id="q" name="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="例如:Rust、Lambda…" aria-describedby="search-hint">
+            <button type="submit" class="btn btn-icon" aria-label="搜尋">
+              <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 16 16"><path fill="currentColor" d="M5 1h4v1H5zM3 2h2v1H3zm6 0h2v1H9zM2 3h1v2H2zm9 0h1v2h-1zM1 5h1v4H1zm11 0h1v4h-1zM2 9h1v2H2zm9 0h1v2h-1zM3 11h2v1H3zm6 0h2v1H9zM5 12h4v1H5zm6 0h1v1h-1zm1 1h1v1h-1zm1 1h1v1h-1zm1 1h1v1h-1z"/></svg>
+            </button>
+          </div>
+          <p id="search-hint" class="visually-hidden">輸入時會自動更新下方文章列表</p>
+        </form>
+      </search>
+    </div>
+
+    <div id="post-list" class="post-list" data-count="{{ posts.len() }}">
+      {%- if posts.is_empty() %}
+      <p class="empty">目前還沒有文章,敬請期待!</p>
+      {%- else %}
+      <ol class="post-items" id="post-items" role="list">
+        {%- for card in posts %}
+        {% include "partials/post_card.html" %}
+        {%- endfor %}
+      </ol>
+      {%- endif %}
+    </div>
+
+    <nav class="pager" id="pager" aria-label="文章分頁">
+      {%- if let Some(next) = pager.next_url %}
+      <a class="btn btn-primary load-more" href="{{ next }}" hx-get="{{ next }}" hx-target="#post-items" hx-select="#post-items > li" hx-swap="beforeend" hx-select-oob="#pager" hx-push-url="false">
+        載入更多文章 <span class="visually-hidden">(第 {{ pager.page + 1 }} 頁,共 {{ pager.total_pages }} 頁)</span>
+      </a>
+      {%- endif %}
+      {%- if let Some(prev) = pager.prev_url %}
+      <a class="btn" href="{{ prev }}">回到上一頁</a>
+      {%- endif %}
+      {%- if pager.total_pages > 1 %}
+      <p class="pager-status">第 {{ pager.page }} / {{ pager.total_pages }} 頁</p>
+      {%- endif %}
+    </nav>
+
+    {%- if let Some(ads) = site.ads %}{% if let Some(slot) = ads.slot_list %}
+    <aside class="ad-slot" aria-label="贊助廣告">
+      <p class="ad-label">廣告</p>
+      <ins class="adsbygoogle" data-ad-client="{{ ads.client }}" data-ad-slot="{{ slot }}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+    </aside>
+    {%- endif %}{% endif %}
+  </section>
+
+  {%- if !tags.is_empty() %}
+  <aside class="side-card" aria-labelledby="tags-heading">
+    <h2 id="tags-heading" class="side-title">主題標籤</h2>
+    <ul class="tag-list tag-cloud">
+      {%- for (t, n) in tags %}
+      <li><a class="tag" href="{{ t.url }}">#{{ t.name }} <span class="tag-count">{{ n }}<span class="visually-hidden"> 篇</span></span></a></li>
+      {%- endfor %}
+    </ul>
+  </aside>
+  {%- endif %}
+</div>
+{% endblock %}

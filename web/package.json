@@ -1,0 +1,14 @@
+{
+  "name": "blog-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "images": "./images.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "htmx.org": "^2.0.4",
+    "shaders": "4.0.7"
+  }
+}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container narrow">
+  <nav class="breadcrumb" aria-label="麵包屑">
+    <ol>
+      <li><a href="/">首頁</a></li>
+      {%- if query.is_none() %}
+      <li><a href="/tags">標籤</a></li>
+      {%- endif %}
+      <li><span aria-current="page">{{ crumb }}</span></li>
+    </ol>
+  </nav>
+  <header class="page-header">
+    <h1 class="page-title" tabindex="-1">{{ heading }}</h1>
+    {%- if let Some(q) = query %}
+    <search class="search search-page">
+      <form action="/search" method="get" role="search" aria-label="搜尋文章">
+        <label for="q" class="search-label">搜尋關鍵字</label>
+        <div class="search-field">
+          <input id="q" name="q" type="search" value="{{ q }}" autocomplete="off" enterkeyhint="search">
+          <button type="submit" class="btn btn-primary">搜尋</button>
+        </div>
+      </form>
+    </search>
+    {%- endif %}
+  </header>
+  <div id="post-list" class="post-list" data-count="{{ posts.len() }}">
+    <p class="list-intro">{{ intro }}</p>
+    {%- if !posts.is_empty() %}
+    <h2 class="visually-hidden">文章列表</h2>
+    <ol class="post-items" id="post-items" role="list">
+      {%- for card in posts %}
+      {% include "partials/post_card.html" %}
+      {%- endfor %}
+    </ol>
+    {%- endif %}
+  </div>
+</div>
+{% endblock %}

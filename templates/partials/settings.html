@@ -1,0 +1,31 @@
+<details class="settings" id="settings">
+  <summary class="settings-toggle" aria-label="顯示設定:配色與字級">
+    <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 16 16"><path fill="currentColor" d="M7 0h2v2H7zM7 14h2v2H7zM0 7h2v2H0zm14 0h2v2h-2zM2 2h2v2H2zm10 0h2v2h-2zM2 12h2v2H2zm10 0h2v2h-2zM5 4h6v1H5zM4 5h8v6H4zm1 6h6v1H5z"/></svg>
+    <span class="settings-label">顯示</span>
+  </summary>
+  <div class="settings-panel">
+    <fieldset>
+      <legend>配色模式</legend>
+      <div class="segmented">
+        <label><input type="radio" name="theme" value="light"><span>☀︎ 黃昏海景</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>☾ 星空夜晚</span></label>
+        <label><input type="radio" name="theme" value="system" checked><span>跟隨系統</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>文字大小</legend>
+      <div class="segmented">
+        <label><input type="radio" name="font" value="m" checked><span class="fs-m">標準</span></label>
+        <label><input type="radio" name="font" value="l"><span class="fs-l">大</span></label>
+        <label><input type="radio" name="font" value="xl"><span class="fs-xl">特大</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>動態效果</legend>
+      <div class="segmented">
+        <label><input type="radio" name="motion" value="auto" checked><span>開啟</span></label>
+        <label><input type="radio" name="motion" value="reduce"><span>減少動態</span></label>
+      </div>
+    </fieldset>
+  </div>
+</details>

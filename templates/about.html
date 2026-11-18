@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container narrow">
+  <nav class="breadcrumb" aria-label="麵包屑">
+    <ol>
+      <li><a href="/">首頁</a></li>
+      <li><span aria-current="page">關於</span></li>
+    </ol>
+  </nav>
+  <article class="post about" aria-labelledby="about-title">
+    <header class="post-header about-header">
+      <picture class="about-avatar">
+        <source type="image/avif" srcset="{{ site.avatar.avif_1x }} 1x, {{ site.avatar.avif_2x }} 2x">
+        <source type="image/webp" srcset="{{ site.avatar.webp_1x }} 1x, {{ site.avatar.webp_2x }} 2x">
+        <img src="{{ site.avatar.jpg }}" width="160" height="160" fetchpriority="high" alt="作者頭像:一顆長著章魚觸手、笑咪咪的紅蘋果">
+      </picture>
+      <div>
+        <h1 class="post-title" id="about-title" tabindex="-1">關於蘋果章魚</h1>
+        <p class="post-lede">嗨,我是 {{ site.author }},網路上也叫我「蘋果章魚」。目前已在這裡寫了 {{ post_count }} 篇技術筆記。</p>
+      </div>
+    </header>
+    <div class="prose">
+      {%- if let Some(h) = html %}
+      {{ h|safe }}
+      {%- else %}
+      <p>這是我的技術手記,記錄在 Rust、雲端架構(AWS)、前端與日常開發中學到的東西。每篇文章都盡量寫成「下次自己遇到同樣問題時能直接照做」的樣子。</p>
+      <p>網站本身也是一個小實驗:後端是 Rust + Axum,部署在 AWS Lambda 與 API Gateway,文章以 Markdown 存放在 S3,前端則以 htmx 打造,並特別注重無障礙與閱讀體驗。</p>
+      {%- endif %}
+      {%- if !site.author_links.is_empty() %}
+      <h2 id="links">在其他地方找到我</h2>
+      <ul>
+        {%- for (name, url) in site.author_links %}
+        <li><a href="{{ url }}" rel="me noopener">{{ name }}</a></li>
+        {%- endfor %}
+      </ul>
+      {%- endif %}
+    </div>
+  </article>
+</div>
+{% endblock %}
