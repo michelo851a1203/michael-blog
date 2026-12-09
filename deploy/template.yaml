@@ -71,12 +71,26 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
-      Domain: !If
-        - HasDomain
-        - DomainName: !Ref CustomDomainName
-          CertificateArn: !Ref CertificateArn
-          EndpointConfiguration: REGIONAL
-        - !Ref AWS::NoValue
+
+  # SAM's HttpApi.Domain does not accept Fn::If, so the optional custom domain
+  # is declared with plain API Gateway v2 resources instead.
+  CustomDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Condition: HasDomain
+    Properties:
+      DomainName: !Ref CustomDomainName
+      DomainNameConfigurations:
+        - CertificateArn: !Ref CertificateArn
+          EndpointType: REGIONAL
+
+  CustomDomainMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    Condition: HasDomain
+    DependsOn: HttpApiApiGatewayDefaultStage
+    Properties:
+      DomainName: !Ref CustomDomain
+      ApiId: !Ref HttpApi
+      Stage: $default
 
   BlogFunction:
     Type: AWS::Serverless::Function
