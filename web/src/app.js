@@ -160,28 +160,63 @@ function initToc(scope = document) {
   update()
 }
 
-// --- AdSense: loaded only when an ad slot approaches the viewport -----------------------------
+// --- AdSense: two gates, both required -----------------------------------------------------------
+//  1. the reader has interacted (scroll / wheel / pointer / key / touch), so adsbygoogle.js (~100 KB of
+//     third-party JS plus cookies) never competes with first paint, LCP or TBT — even when a slot is in
+//     the first viewport, like the desktop sidebar slot next to the ToC;
+//  2. a slot is within ~1 screen of the viewport, so slots the reader never reaches cost nothing.
+// No timer fallback on purpose: a timer that fires during a lab run costs Lighthouse points.
+const AD_EVENTS = ['scroll', 'wheel', 'pointermove', 'pointerdown', 'keydown', 'touchstart']
+const AD_EVENT_OPTS = { passive: true, capture: true }
+const nearAdSlots = new Set()
+let adsArmed = false
 let adsLoading = false
+let adObserver
+
+function loadAdScript(client) {
+  if (adsLoading) return
+  adsLoading = true
+  const s = document.createElement('script')
+  s.async = true
+  s.crossOrigin = 'anonymous'
+  s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`
+  document.head.appendChild(s)
+}
+
+function flushAds() {
+  if (!adsArmed) return
+  for (const slot of nearAdSlots) {
+    nearAdSlots.delete(slot)
+    adObserver.unobserve(slot)
+    // A boosted htmx navigation may have swapped the slot out before we got here.
+    if (!slot.isConnected || slot.hasAttribute('data-ad-init')) continue
+    slot.setAttribute('data-ad-init', '')
+    loadAdScript(slot.dataset.adClient)
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}) } catch { /* blocked */ }
+  }
+}
+
+function armAds() {
+  if (adsArmed) return
+  adsArmed = true
+  AD_EVENTS.forEach((e) => window.removeEventListener(e, armAds, AD_EVENT_OPTS))
+  flushAds()
+}
+
 function initAds(scope = document) {
   const slots = $$('ins.adsbygoogle:not([data-ad-init])', scope)
   if (!slots.length) return
-  const io = new IntersectionObserver((entries) => {
-    for (const en of entries) {
-      if (!en.isIntersecting) continue
-      io.unobserve(en.target)
-      en.target.setAttribute('data-ad-init', '')
-      if (!adsLoading) {
-        adsLoading = true
-        const s = document.createElement('script')
-        s.async = true
-        s.crossOrigin = 'anonymous'
-        s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(en.target.dataset.adClient)}`
-        document.head.appendChild(s)
+  if (!adObserver) {
+    adObserver = new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (en.isIntersecting) nearAdSlots.add(en.target)
+        else nearAdSlots.delete(en.target)
       }
-      try { (window.adsbygoogle = window.adsbygoogle || []).push({}) } catch { /* blocked */ }
-    }
-  }, { rootMargin: '300px 0px' })
-  slots.forEach((s) => io.observe(s))
+      flushAds()
+    }, { rootMargin: '100% 0px' })
+    if (!adsArmed) AD_EVENTS.forEach((e) => window.addEventListener(e, armAds, AD_EVENT_OPTS))
+  }
+  slots.forEach((s) => adObserver.observe(s))
 }
 
 // --- htmx integration: focus management & announcements for boosted navigation ----------------

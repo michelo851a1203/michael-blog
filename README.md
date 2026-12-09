@@ -75,6 +75,20 @@ make sync BUCKET=<你的 bucket>   # 上傳 ./content,約 CACHE_TTL_SECS 秒後�
 | `AUTHOR_LINKS` | – | `GitHub=https://...,X=https://...` |
 | `S3_ENDPOINT_URL` | – | 測試時指向 MinIO / LocalStack / moto |
 
+## CI/CD(GitHub Actions)
+
+`.github/workflows/ci-cd.yml`:每次 push / PR 跑 `cargo test`、靜態檔是否與 `web/src` 一致、Playwright(含 axe)、Lighthouse(只出報告)。推到 `main` 且測試通過後部署:改到程式/模板才重建 Lambda,改到 `content/` 才同步 S3。AWS 透過 OIDC 登入,不存放金鑰。
+
+一次性設定:
+
+```bash
+aws cloudformation deploy --region ap-east-2 --stack-name apple-octopus-blog-github \
+  --template-file deploy/github-oidc.yaml --capabilities CAPABILITY_IAM \
+  --parameter-overrides GitHubRepo=<owner>/<repo> ContentBucketName=<bucket>
+```
+
+再到 GitHub repo 的 Settings → Secrets and variables → Actions 設定 `AWS_DEPLOY_ROLE_ARN`、`AWS_CFN_EXEC_ROLE_ARN`、`SITE_URL`(variables)與 `CONTENT_BUCKET`(secret);AdSense 等選填參數也放在 variables。
+
 ## 前端說明
 
 - **htmx**:`hx-boost` 換頁搭配 View Transitions。換頁後焦點會移到新頁面的 `<h1>`,並透過 live region 播報。沒有 JavaScript 時網站一樣能用

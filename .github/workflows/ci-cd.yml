@@ -1,0 +1,229 @@
+# CI on every push / PR; CD to AWS (SAM: Lambda + API Gateway, Markdown in S3) on main.
+#
+# Required repository settings (Settings → Secrets and variables → Actions):
+#   vars.AWS_DEPLOY_ROLE_ARN   GitHubDeployRoleArn output of deploy/github-oidc.yaml
+#   vars.AWS_CFN_EXEC_ROLE_ARN CfnExecRoleArn output of deploy/github-oidc.yaml
+#   vars.SITE_URL              e.g. https://blog.example.com (no trailing slash)
+#   secrets.CONTENT_BUCKET     content bucket name (a secret so it is masked in public logs)
+# Optional variables (empty = feature off): ADSENSE_CLIENT, ADSENSE_SLOT_ARTICLE, ADSENSE_SLOT_LIST,
+#   AUTHOR_LINKS, CUSTOM_DOMAIN_NAME, CERTIFICATE_ARN, CACHE_TTL_SECS.
+# CI deploys are the source of truth for stack parameters: a parameter left unset here goes back to
+# the template default, so keep these variables in step with any local deploy/samconfig.toml.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      force_deploy:
+        description: Redeploy the Lambda stack even if no code changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  AWS_REGION: ap-east-2
+  STACK_NAME: apple-octopus-blog
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+      content: ${{ steps.filter.outputs.content }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            app:
+              - 'src/**'
+              - 'templates/**'
+              - 'static/**'
+              - 'web/**'
+              - 'build.rs'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'deploy/template.yaml'
+              - '.github/workflows/**'
+            content:
+              - 'content/**'
+
+  test:
+    name: Rust tests + asset drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: static/ must match web/src (run `make assets` and commit if this fails)
+        run: |
+          cd web && npm ci && node build.mjs
+          git diff --exit-code -- ../static/app.js ../static/head.js ../static/styles.css
+
+  e2e:
+    name: Playwright (Chrome, Firefox, WebKit, devices) + axe
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Build server once (Playwright starts it)
+        run: cargo build --release --locked
+      - name: Install Playwright browsers
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium firefox webkit
+      - name: Run Playwright
+        working-directory: e2e
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            e2e/report
+            e2e/test-results
+          retention-days: 7
+
+  lighthouse:
+    # Shared CI runners are noisy, so a Performance score of 99 here is reported, not blocking.
+    name: Lighthouse (report only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - run: cargo build --release --locked
+      - name: Start server (with fake AdSense ids, to prove ads stay off the critical path)
+        run: |
+          PORT=3000 CONTENT_DIR=content RUST_LOG=warn \
+          ADSENSE_CLIENT=ca-pub-0000000000000000 ADSENSE_SLOT_ARTICLE=1111111111 ADSENSE_SLOT_LIST=2222222222 \
+            ./target/release/blog &
+          for _ in $(seq 30); do curl -sf localhost:3000/healthz && break; sleep 1; done
+      - name: Lighthouse mobile + desktop
+        working-directory: e2e
+        run: npm ci && node lighthouse.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: e2e/lighthouse-reports
+          retention-days: 14
+
+  deploy:
+    name: Deploy to AWS
+    needs: [changes, test, e2e]
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      (needs.changes.outputs.app == 'true' || needs.changes.outputs.content == 'true' || inputs.force_deploy)
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # OIDC: no long-lived AWS keys in GitHub
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # --- Lambda stack (only when code/template changed) -------------------------------------
+      - if: needs.changes.outputs.app == 'true' || inputs.force_deploy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+      - if: needs.changes.outputs.app == 'true' || inputs.force_deploy
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: lambda-arm64
+      - if: needs.changes.outputs.app == 'true' || inputs.force_deploy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: needs.changes.outputs.app == 'true' || inputs.force_deploy
+        name: Install cargo-lambda (bundles zig for arm64 cross-compiling)
+        run: pip install cargo-lambda
+      - if: needs.changes.outputs.app == 'true' || inputs.force_deploy
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+      - if: needs.changes.outputs.app == 'true' || inputs.force_deploy
+        name: sam build + deploy
+        working-directory: deploy
+        env:
+          CONTENT_BUCKET: ${{ secrets.CONTENT_BUCKET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          CACHE_TTL_SECS: ${{ vars.CACHE_TTL_SECS }}
+          ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
+          ADSENSE_SLOT_ARTICLE: ${{ vars.ADSENSE_SLOT_ARTICLE }}
+          ADSENSE_SLOT_LIST: ${{ vars.ADSENSE_SLOT_LIST }}
+          AUTHOR_LINKS: ${{ vars.AUTHOR_LINKS }}
+          CUSTOM_DOMAIN_NAME: ${{ vars.CUSTOM_DOMAIN_NAME }}
+          CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
+          CFN_EXEC_ROLE_ARN: ${{ vars.AWS_CFN_EXEC_ROLE_ARN }}
+        run: |
+          : "${CONTENT_BUCKET:?secret CONTENT_BUCKET is not set}" "${SITE_URL:?variable SITE_URL is not set}"
+          params=("ContentBucketName=$CONTENT_BUCKET" "SiteUrl=$SITE_URL")
+          add() { [ -n "$2" ] && params+=("$1=$2") || true; }
+          add CacheTtlSecs "$CACHE_TTL_SECS"
+          add AdsenseClient "$ADSENSE_CLIENT"
+          add AdsenseSlotArticle "$ADSENSE_SLOT_ARTICLE"
+          add AdsenseSlotList "$ADSENSE_SLOT_LIST"
+          add AuthorLinks "$AUTHOR_LINKS"
+          add CustomDomainName "$CUSTOM_DOMAIN_NAME"
+          add CertificateArn "$CERTIFICATE_ARN"
+          sam build --beta-features
+          sam deploy \
+            --stack-name "$STACK_NAME" --region "$AWS_REGION" \
+            --capabilities CAPABILITY_IAM --resolve-s3 \
+            --role-arn "$CFN_EXEC_ROLE_ARN" \
+            --no-confirm-changeset --no-fail-on-empty-changeset \
+            --parameter-overrides "${params[@]}"
+
+      # --- Markdown content -------------------------------------------------------------------
+      - name: Sync content/ to S3 (live within CACHE_TTL_SECS)
+        if: needs.changes.outputs.content == 'true' || inputs.force_deploy
+        env:
+          CONTENT_BUCKET: ${{ secrets.CONTENT_BUCKET }}
+        run: aws s3 sync ./content "s3://$CONTENT_BUCKET/" --delete --exclude ".DS_Store" --only-show-errors
+
+      - name: Smoke test
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          for p in / /sitemap.xml /feed.xml /robots.txt; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors "$SITE_URL$p")
+            echo "$code $p"; [ "$code" = 200 ] || exit 1
+          done
