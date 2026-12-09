@@ -15,6 +15,7 @@ pub struct SiteCtx {
     pub description: String,
     pub author: String,
     pub author_links: Vec<(String, String)>,
+    pub support: Option<SupportCtx>,
     pub css: String,
     pub head_script: &'static str,
     pub htmx_url: String,
@@ -35,6 +36,18 @@ pub struct Avatar {
     pub small_webp: String,
 }
 
+pub struct SupportCtx {
+    pub sponsor_links: Vec<(String, String)>,
+    pub contact_email: Option<String>,
+    pub contact_url: Option<String>,
+}
+
+impl SupportCtx {
+    pub fn has_contact(&self) -> bool {
+        self.contact_email.is_some() || self.contact_url.is_some()
+    }
+}
+
 pub struct AdsCtx {
     pub client: String,
     pub slot_article: Option<String>,
@@ -48,6 +61,11 @@ impl SiteCtx {
             description: cfg.site_description.clone(),
             author: cfg.author_name.clone(),
             author_links: cfg.author_links.clone(),
+            support: cfg.has_support().then(|| SupportCtx {
+                sponsor_links: cfg.sponsor_links.clone(),
+                contact_email: cfg.contact_email.clone(),
+                contact_url: cfg.contact_url.clone(),
+            }),
             css: assets::text("styles.css").to_string(),
             head_script: assets::HEAD_SCRIPT.0,
             htmx_url: assets::url("htmx.min.js"),
@@ -228,6 +246,14 @@ pub struct AboutTpl<'a> {
     pub page: PageMeta,
     pub html: Option<&'a str>,
     pub post_count: usize,
+}
+
+#[derive(Template)]
+#[template(path = "support.html")]
+pub struct SupportTpl<'a> {
+    pub site: &'a SiteCtx,
+    pub page: PageMeta,
+    pub support: &'a SupportCtx,
 }
 
 #[derive(Template)]

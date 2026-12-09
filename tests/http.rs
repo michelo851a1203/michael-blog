@@ -236,3 +236,55 @@ async fn adsense_slots_csp_and_ads_txt_when_configured() {
     let body = String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap();
     assert_eq!(body, "google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0\n");
 }
+
+#[tokio::test]
+async fn support_page_hidden_when_not_configured() {
+    let (s, _, _) = get("/support").await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (_, _, post) = get("/posts/htmx-accessibility").await;
+    assert!(!post.contains("class=\"support-cta\""));
+    assert!(!post.contains("href=\"/support\""));
+    let (_, _, sitemap) = get("/sitemap.xml").await;
+    assert!(!sitemap.contains("/support"));
+}
+
+#[tokio::test]
+async fn support_page_and_post_cta_when_configured() {
+    let mut cfg = Config::for_tests(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"));
+    cfg.sponsor_links = blog::config::parse_links(
+        "Buy Me a Coffee=https://buymeacoffee.com/x, Portaly=https://portaly.cc/x, Evil=javascript:alert(1)",
+    );
+    cfg.contact_email = Some("hello@example.com".into());
+    let app = build_app(cfg).await;
+    let fetch = |path: &'static str| {
+        let app = app.clone();
+        async move {
+            let res = app.oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap();
+            let s = res.status();
+            (s, String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap())
+        }
+    };
+
+    let (s, body) = fetch("/support").await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(count(&body, "<h1"), 1);
+    assert!(body.contains("href=\"mailto:hello@example.com?subject="));
+    assert!(body.contains("href=\"https://buymeacoffee.com/x\""));
+    assert!(body.contains("透過 Portaly 贊助"));
+    assert!(!body.contains("javascript:"), "non-http(s) links are dropped");
+    assert!(body.contains("\"@type\":\"ContactPage\""));
+    assert!(!body.contains("填寫合作表單"), "no CONTACT_URL configured");
+
+    let (_, post) = fetch("/posts/htmx-accessibility").await;
+    assert!(post.contains("class=\"support-cta\""));
+    assert!(post.contains("aria-labelledby=\"support-cta-heading\""));
+    assert!(post.contains("透過 Buy Me a Coffee 贊助"));
+    assert!(post.contains("href=\"/support#work\""));
+    // No third-party script or iframe for sponsorship: the links are plain anchors.
+    assert!(!post.contains("buymeacoffee.com/widget") && !post.contains("<iframe"));
+
+    let (_, sitemap) = fetch("/sitemap.xml").await;
+    assert!(sitemap.contains("https://blog.example.com/support"));
+    let (_, llms) = fetch("/llms.txt").await;
+    assert!(llms.contains("合作與贊助"));
+}

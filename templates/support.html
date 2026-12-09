@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container narrow">
+  <nav class="breadcrumb" aria-label="麵包屑">
+    <ol>
+      <li><a href="/">首頁</a></li>
+      <li><span aria-current="page">合作與贊助</span></li>
+    </ol>
+  </nav>
+  <article class="post support" aria-labelledby="support-title">
+    <header class="post-header">
+      <h1 class="post-title" id="support-title" tabindex="-1">合作與贊助</h1>
+      <p class="post-lede">這裡的文章都免費公開。如果它們幫你省下了時間,歡迎找我合作,或請我喝杯咖啡,讓我能繼續寫下去。</p>
+    </header>
+
+    <div class="prose">
+      {%- if support.has_contact() %}
+      <section class="support-section" aria-labelledby="work">
+        <h2 id="work">一起合作</h2>
+        <p>我可以協助的項目:</p>
+        <ul>
+          <li>Rust 後端與 AWS Serverless(Lambda、API Gateway、S3)的架構設計與開發</li>
+          <li>網站效能優化:Core Web Vitals、Lighthouse 分數改善</li>
+          <li>網站無障礙(WCAG 2.2)檢測與修正、鍵盤與螢幕閱讀器支援</li>
+          <li>技術文章撰寫、產品評測與業配合作、講座與工作坊</li>
+        </ul>
+        <p>來信時請簡單說明需求、預計時程與預算範圍,我會盡快回覆。</p>
+        <ul class="support-actions" role="list">
+          {%- if let Some(email) = support.contact_email %}
+          <li><a class="btn btn-primary" href="mailto:{{ email }}?subject=%E9%83%A8%E8%90%BD%E6%A0%BC%E5%90%88%E4%BD%9C%E6%B4%BD%E8%A9%A2" hx-boost="false">寄信洽詢:{{ email }}</a></li>
+          {%- endif %}
+          {%- if let Some(url) = support.contact_url %}
+          <li><a class="btn" href="{{ url }}" rel="noopener" hx-boost="false">填寫合作表單</a></li>
+          {%- endif %}
+        </ul>
+      </section>
+      {%- endif %}
+
+      {%- if !support.sponsor_links.is_empty() %}
+      <section class="support-section" aria-labelledby="sponsor">
+        <h2 id="sponsor">贊助支持</h2>
+        <p>每一份贊助都會用在主機費用與寫下一篇文章的時間上。金額隨意,一杯咖啡就很感謝了。</p>
+        <ul class="support-actions" role="list">
+          {%- for (name, url) in support.sponsor_links %}
+          <li><a class="btn{% if loop.first %} btn-primary{% endif %}" href="{{ url }}" rel="noopener" hx-boost="false">透過 {{ name }} 贊助</a></li>
+          {%- endfor %}
+        </ul>
+      </section>
+      {%- endif %}
+
+      <section class="support-section" aria-labelledby="free-ways">
+        <h2 id="free-ways">不花錢的支持方式</h2>
+        <ul>
+          <li>把有幫助的文章分享給同事或朋友</li>
+          <li>透過 <a href="/feed.xml">RSS 訂閱</a>,第一時間收到新文章</li>
+          <li>發現文章有錯誤或過時的地方,寫信告訴我</li>
+        </ul>
+      </section>
+    </div>
+  </article>
+</div>
+{% endblock %}

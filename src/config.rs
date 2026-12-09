@@ -28,6 +28,12 @@ pub struct Config {
     pub author_name: String,
     /// Optional profile links (GitHub, X, LinkedIn…) used for `sameAs` and the footer.
     pub author_links: Vec<(String, String)>,
+    /// Optional sponsorship links (Buy Me a Coffee, Portaly, Ko-fi…) for the support page and post footer.
+    pub sponsor_links: Vec<(String, String)>,
+    /// Optional e-mail for collaboration / consulting enquiries.
+    pub contact_email: Option<String>,
+    /// Optional collaboration link (contact form, booking page, LinkedIn…).
+    pub contact_url: Option<String>,
     pub source: SourceConfig,
     /// How long the post catalog is reused before S3 is listed again. `0` = always fresh.
     pub cache_ttl: Duration,
@@ -37,6 +43,22 @@ pub struct Config {
 
 fn var(name: &str) -> Option<String> {
     env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+/// Only absolute http(s) URLs end up in `href`s (no `javascript:` or relative surprises).
+fn is_web_url(u: &str) -> bool {
+    u.starts_with("https://") || u.starts_with("http://")
+}
+
+/// `"Name=https://a,Other=https://b"` → `[("Name", "https://a"), ("Other", "https://b")]`.
+pub fn parse_links(s: &str) -> Vec<(String, String)> {
+    s.split(',')
+        .filter_map(|pair| {
+            let (k, v) = pair.split_once('=')?;
+            let (k, v) = (k.trim(), v.trim());
+            (!k.is_empty() && is_web_url(v)).then(|| (k.to_string(), v.to_string()))
+        })
+        .collect()
 }
 
 impl Config {
@@ -60,16 +82,11 @@ impl Config {
             slot_list: var("ADSENSE_SLOT_LIST"),
         });
         // AUTHOR_LINKS="GitHub=https://github.com/x,X=https://x.com/y"
-        let author_links = var("AUTHOR_LINKS")
-            .map(|s| {
-                s.split(',')
-                    .filter_map(|pair| {
-                        let (k, v) = pair.split_once('=')?;
-                        Some((k.trim().to_string(), v.trim().to_string()))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let author_links = var("AUTHOR_LINKS").map(|s| parse_links(&s)).unwrap_or_default();
+        // SPONSOR_LINKS="Buy Me a Coffee=https://buymeacoffee.com/x,Portaly=https://portaly.cc/x"
+        let sponsor_links = var("SPONSOR_LINKS").map(|s| parse_links(&s)).unwrap_or_default();
+        let contact_email = var("CONTACT_EMAIL").filter(|e| e.contains('@') && !e.contains(['<', '>', '"', ' ']));
+        let contact_url = var("CONTACT_URL").filter(|u| is_web_url(u));
         Config {
             site_url: var("SITE_URL")
                 .unwrap_or_else(|| "http://localhost:3000".into())
@@ -82,6 +99,9 @@ impl Config {
             }),
             author_name: var("AUTHOR_NAME").unwrap_or_else(|| "MichaelHo".into()),
             author_links,
+            sponsor_links,
+            contact_email,
+            contact_url,
             source,
             cache_ttl: Duration::from_secs(
                 var("CACHE_TTL_SECS").and_then(|v| v.parse().ok()).unwrap_or(60),
@@ -99,6 +119,9 @@ impl Config {
             site_description: "測試用描述".into(),
             author_name: "MichaelHo".into(),
             author_links: vec![("GitHub".into(), "https://github.com/example".into())],
+            sponsor_links: Vec::new(),
+            contact_email: None,
+            contact_url: None,
             source: SourceConfig::Local { dir: dir.into() },
             cache_ttl: Duration::ZERO,
             ads: None,
@@ -108,6 +131,11 @@ impl Config {
 
     pub fn abs(&self, path: &str) -> String {
         format!("{}{}", self.site_url, path)
+    }
+
+    /// The support page, post-footer call to action and footer link exist only when something is configured.
+    pub fn has_support(&self) -> bool {
+        !self.sponsor_links.is_empty() || self.contact_email.is_some() || self.contact_url.is_some()
     }
 
     pub fn is_https(&self) -> bool {

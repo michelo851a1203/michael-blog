@@ -6,7 +6,8 @@
 #   vars.SITE_URL              e.g. https://blog.example.com (no trailing slash)
 #   secrets.CONTENT_BUCKET     content bucket name (a secret so it is masked in public logs)
 # Optional variables (empty = feature off): ADSENSE_CLIENT, ADSENSE_SLOT_ARTICLE, ADSENSE_SLOT_LIST,
-#   AUTHOR_LINKS, CUSTOM_DOMAIN_NAME, CERTIFICATE_ARN, CACHE_TTL_SECS.
+#   AUTHOR_LINKS, SPONSOR_LINKS, CONTACT_EMAIL, CONTACT_URL, CUSTOM_DOMAIN_NAME, CERTIFICATE_ARN,
+#   CACHE_TTL_SECS.
 # CI deploys are the source of truth for stack parameters: a parameter left unset here goes back to
 # the template default, so keep these variables in step with any local deploy/samconfig.toml.
 name: CI/CD
@@ -122,9 +123,10 @@ jobs:
           cache: npm
           cache-dependency-path: e2e/package-lock.json
       - run: cargo build --release --locked
-      - name: Start server (with fake AdSense ids, to prove ads stay off the critical path)
+      - name: Start server (fake AdSense ids + support links, to prove both stay off the critical path)
         run: |
           PORT=3000 CONTENT_DIR=content RUST_LOG=warn \
+          SPONSOR_LINKS='Buy Me a Coffee=https://buymeacoffee.com/example' CONTACT_EMAIL=hello@example.com \
           ADSENSE_CLIENT=ca-pub-0000000000000000 ADSENSE_SLOT_ARTICLE=1111111111 ADSENSE_SLOT_LIST=2222222222 \
             ./target/release/blog &
           for _ in $(seq 30); do curl -sf localhost:3000/healthz && break; sleep 1; done
@@ -190,6 +192,9 @@ jobs:
           ADSENSE_SLOT_ARTICLE: ${{ vars.ADSENSE_SLOT_ARTICLE }}
           ADSENSE_SLOT_LIST: ${{ vars.ADSENSE_SLOT_LIST }}
           AUTHOR_LINKS: ${{ vars.AUTHOR_LINKS }}
+          SPONSOR_LINKS: ${{ vars.SPONSOR_LINKS }}
+          CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+          CONTACT_URL: ${{ vars.CONTACT_URL }}
           CUSTOM_DOMAIN_NAME: ${{ vars.CUSTOM_DOMAIN_NAME }}
           CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
           CFN_EXEC_ROLE_ARN: ${{ vars.AWS_CFN_EXEC_ROLE_ARN }}
@@ -202,6 +207,9 @@ jobs:
           add AdsenseSlotArticle "$ADSENSE_SLOT_ARTICLE"
           add AdsenseSlotList "$ADSENSE_SLOT_LIST"
           add AuthorLinks "$AUTHOR_LINKS"
+          add SponsorLinks "$SPONSOR_LINKS"
+          add ContactEmail "$CONTACT_EMAIL"
+          add ContactUrl "$CONTACT_URL"
           add CustomDomainName "$CUSTOM_DOMAIN_NAME"
           add CertificateArn "$CERTIFICATE_ARN"
           sam build --beta-features

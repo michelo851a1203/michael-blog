@@ -94,6 +94,9 @@
         <li><a href="/feed.xml">RSS / Atom 訂閱</a></li>
         <li><a href="/sitemap.xml">網站地圖</a></li>
         <li><a href="/llms.txt">llms.txt</a></li>
+        {%- if site.support.is_some() %}
+        <li><a href="/support">合作與贊助</a></li>
+        {%- endif %}
         {%- for (name, url) in site.author_links %}
         <li><a href="{{ url }}" rel="me noopener">{{ name }}</a></li>
         {%- endfor %}

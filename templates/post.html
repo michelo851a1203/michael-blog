@@ -65,6 +65,22 @@
           <p class="md-link"><a href="{{ markdown_url }}" hx-boost="false">檢視本文 Markdown 原始內容</a></p>
         </div>
       </section>
+      {%- if let Some(support) = site.support %}
+      <section class="support-cta" aria-labelledby="support-cta-heading">
+        <h2 id="support-cta-heading" class="support-cta-title">這篇文章有幫到你嗎?</h2>
+        <p>文章都免費公開。歡迎贊助支持,或找我合作專案、顧問與寫作。</p>
+        <ul class="support-actions" role="list">
+          {%- if let Some((name, url)) = support.sponsor_links.first() %}
+          <li><a class="btn btn-primary" href="{{ url }}" rel="noopener" hx-boost="false">透過 {{ name }} 贊助</a></li>
+          {%- endif %}
+          {%- if support.has_contact() %}
+          <li><a class="btn" href="/support#work">合作洽詢</a></li>
+          {%- else %}
+          <li><a class="btn" href="/support">更多支持方式</a></li>
+          {%- endif %}
+        </ul>
+      </section>
+      {%- endif %}
       {%- if newer.is_some() || older.is_some() %}
       <nav class="post-nav" aria-label="上一篇與下一篇文章">
         {%- if let Some(n) = older %}

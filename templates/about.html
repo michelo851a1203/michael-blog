@@ -26,6 +26,10 @@
       <p>這是我的技術手記,記錄在 Rust、雲端架構(AWS)、前端與日常開發中學到的東西。每篇文章都盡量寫成「下次自己遇到同樣問題時能直接照做」的樣子。</p>
       <p>網站本身也是一個小實驗:後端是 Rust + Axum,部署在 AWS Lambda 與 API Gateway,文章以 Markdown 存放在 S3,前端則以 htmx 打造,並特別注重無障礙與閱讀體驗。</p>
       {%- endif %}
+      {%- if site.support.is_some() %}
+      <h2 id="work-with-me">合作與贊助</h2>
+      <p>想找我合作技術專案、顧問或寫作,或想贊助支持這個部落格,請看<a href="/support">合作與贊助</a>頁面。</p>
+      {%- endif %}
       {%- if !site.author_links.is_empty() %}
       <h2 id="links">在其他地方找到我</h2>
       <ul>

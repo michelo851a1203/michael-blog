@@ -72,6 +72,7 @@ pub fn router(state: Shared) -> Router {
         .route("/tags", get(tags))
         .route("/tags/{tag}", get(tag))
         .route("/about", get(about))
+        .route("/support", get(support))
         .route("/search", get(search))
         .route("/feed.xml", get(feed))
         .route("/rss.xml", get(|| async { Redirect::permanent("/feed.xml") }))
@@ -334,6 +335,23 @@ async fn about(State(st): State<Shared>) -> Response {
     page.body_class = "page-about";
     page.preload_avatar = true;
     let t = AboutTpl { site: &st.site, page, html: cat.about.as_ref().map(|a| a.html.as_str()), post_count: cat.posts.len() };
+    render(&t, StatusCode::OK)
+}
+
+async fn support(State(st): State<Shared>) -> Response {
+    // Nothing configured (no SPONSOR_LINKS / CONTACT_EMAIL / CONTACT_URL): the page does not exist.
+    let Some(support) = st.site.support.as_ref() else {
+        return error_page(&st, StatusCode::NOT_FOUND, "找不到這個頁面", "這個網址沒有對應的內容,可能已被移除或網址有誤。");
+    };
+    let mut page = PageMeta::new(
+        &st.cfg,
+        "合作與贊助",
+        &format!("與 {}(蘋果章魚)合作技術專案、顧問或寫作,或贊助支持這個技術部落格。", st.cfg.author_name),
+        "/support",
+    );
+    page.json_ld = seo::support_graph(&st.cfg);
+    page.body_class = "page-support";
+    let t = SupportTpl { site: &st.site, page, support };
     render(&t, StatusCode::OK)
 }
 

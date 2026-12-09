@@ -1,4 +1,4 @@
-export const PAGES = ['/', '/posts/hello-rust-lambda-blog', '/posts/htmx-accessibility', '/tags', '/tags/aws', '/about', '/search?q=rust', '/missing-page']
+export const PAGES = ['/', '/posts/hello-rust-lambda-blog', '/posts/htmx-accessibility', '/tags', '/tags/aws', '/about', '/support', '/search?q=rust', '/missing-page']
 
 export async function setPrefs(page, { theme = 'light', font = 'm', motion = 'reduce' } = {}) {
   await page.addInitScript(([t, f, m]) => {

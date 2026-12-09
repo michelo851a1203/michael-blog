@@ -31,6 +31,18 @@ Parameters:
     Type: String
     Default: ''
     Description: Optional "GitHub=https://github.com/you,X=https://x.com/you"
+  SponsorLinks:
+    Type: String
+    Default: ''
+    Description: Optional "Buy Me a Coffee=https://buymeacoffee.com/you,Portaly=https://portaly.cc/you"
+  ContactEmail:
+    Type: String
+    Default: ''
+    Description: Optional e-mail for collaboration enquiries (shown on /support)
+  ContactUrl:
+    Type: String
+    Default: ''
+    Description: Optional collaboration form / booking URL (shown on /support)
   CustomDomainName:
     Type: String
     Default: ''
@@ -112,6 +124,9 @@ Resources:
           ADSENSE_SLOT_ARTICLE: !Ref AdsenseSlotArticle
           ADSENSE_SLOT_LIST: !Ref AdsenseSlotList
           AUTHOR_LINKS: !Ref AuthorLinks
+          SPONSOR_LINKS: !Ref SponsorLinks
+          CONTACT_EMAIL: !Ref ContactEmail
+          CONTACT_URL: !Ref ContactUrl
           AWS_LAMBDA_HTTP_IGNORE_STAGE_IN_PATH: 'true'
       Policies:
         - S3ReadPolicy:

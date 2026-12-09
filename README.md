@@ -22,6 +22,7 @@ Rust + Axum 部落格。文章是放在 S3 的 Markdown,執行在 AWS Lambda + A
 | `/posts/{slug}` | 文章。伺服器端語法高亮,附目錄、上下篇 |
 | `/posts/{slug}.md` | 純 Markdown 版本(給 AEO / AI 代理讀) |
 | `/tags` `/tags/{tag}` `/search?q=` `/about` | 標籤、搜尋(htmx 即時搜尋)、關於 |
+| `/support` | 合作與贊助(有設定 `SPONSOR_LINKS` / `CONTACT_*` 時才有) |
 | `/sitemap.xml` `/feed.xml` `/robots.txt` `/llms.txt` `/llms-full.txt` | SEO / AEO |
 | `/media/{path}` | 從 S3 `media/` 讀圖片並加上快取標頭 |
 | `/ads.txt` | 有設定 AdSense 時才會產生 |
@@ -73,6 +74,8 @@ make sync BUCKET=<你的 bucket>   # 上傳 ./content,約 CACHE_TTL_SECS 秒後�
 | `CACHE_TTL_SECS` | `60` | 隔多久重新列一次 S3(0 = 每個請求都列) |
 | `ADSENSE_CLIENT` / `ADSENSE_SLOT_ARTICLE` / `ADSENSE_SLOT_LIST` | – | AdSense,留空表示不放廣告 |
 | `AUTHOR_LINKS` | – | `GitHub=https://...,X=https://...` |
+| `SPONSOR_LINKS` | – | `Buy Me a Coffee=https://...,Portaly=https://...`,贊助按鈕(第一個為主要按鈕) |
+| `CONTACT_EMAIL` / `CONTACT_URL` | – | 合作洽詢信箱 / 表單網址。三者都留空時不顯示 `/support` 與文末合作贊助區塊 |
 | `S3_ENDPOINT_URL` | – | 測試時指向 MinIO / LocalStack / moto |
 
 ## CI/CD(GitHub Actions)

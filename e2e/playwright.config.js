@@ -13,7 +13,12 @@ export default defineConfig({
       command: `cargo run --release --quiet`,
       cwd: '..',
       url: `http://localhost:${PORT}/healthz`,
-      env: { PORT: String(PORT), CONTENT_DIR: 'content', CACHE_TTL_SECS: '5', RUST_LOG: 'warn' },
+      env: {
+        PORT: String(PORT), CONTENT_DIR: 'content', CACHE_TTL_SECS: '5', RUST_LOG: 'warn',
+        // Example values so /support and the post-footer call to action are covered by axe / layout tests.
+        SPONSOR_LINKS: 'Buy Me a Coffee=https://buymeacoffee.com/example,Portaly=https://portaly.cc/example',
+        CONTACT_EMAIL: 'hello@example.com', CONTACT_URL: 'https://example.com/contact',
+      },
       reuseExistingServer: true,
       timeout: 300_000,
     },

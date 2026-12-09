@@ -153,6 +153,17 @@ pub fn about_graph(cfg: &Config) -> String {
     }))
 }
 
+pub fn support_graph(cfg: &Config) -> String {
+    ld_json(&json!({
+        "@context": "https://schema.org",
+        "@graph": [
+            { "@type": "ContactPage", "@id": cfg.abs("/support"), "url": cfg.abs("/support"), "inLanguage": "zh-Hant-TW",
+              "name": "合作與贊助", "about": { "@id": cfg.abs("/about#person") } },
+            breadcrumbs(cfg, &[("首頁", "/"), ("合作與贊助", "/support")]),
+        ]
+    }))
+}
+
 pub fn sitemap(cfg: &Config, cat: &Catalog) -> String {
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
     let latest = cat.latest_change.map(iso);
@@ -169,6 +180,9 @@ pub fn sitemap(cfg: &Config, cat: &Catalog) -> String {
     };
     push(cfg.abs("/"), latest.clone());
     push(cfg.abs("/about"), cat.about.as_ref().map(|a| iso(a.modified())));
+    if cfg.has_support() {
+        push(cfg.abs("/support"), None);
+    }
     push(cfg.abs("/tags"), latest);
     for p in &cat.posts {
         push(cfg.abs(&p.url()), Some(iso(p.modified())));
@@ -259,6 +273,9 @@ pub fn llms_txt(cfg: &Config, cat: &Catalog) -> String {
         cfg.abs("/feed.xml"),
         cfg.abs("/llms-full.txt")
     ));
+    if cfg.has_support() {
+        s.push_str(&format!("- [合作與贊助]({}): 技術合作、顧問、寫作邀約與贊助方式\n", cfg.abs("/support")));
+    }
     s
 }
 

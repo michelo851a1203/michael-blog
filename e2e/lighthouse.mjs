@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 
 const base = process.env.BASE_URL || 'http://localhost:3000'
-const pages = ['/', '/posts/hello-rust-lambda-blog', '/tags', '/about', '/tags/aws']
+const pages = ['/', '/posts/hello-rust-lambda-blog', '/tags', '/about', '/support', '/tags/aws']
 fs.mkdirSync('lighthouse-reports', { recursive: true })
 let failed = false
 for (const path of pages) {

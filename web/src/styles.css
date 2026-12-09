@@ -696,6 +696,20 @@ main:focus-visible, [tabindex="-1"]:focus-visible { outline: none; box-shadow: n
 .post-nav-dir { font-size: 0.85rem; color: var(--muted); font-weight: 650; }
 .post-nav-title { font-weight: 750; }
 
+/* collaboration & sponsorship (plain links: no third-party widgets, nothing on the critical path) */
+.support-cta {
+  padding: 1.25rem; border-radius: var(--radius);
+  background: var(--surface); border: 2px solid var(--accent);
+}
+.support-cta-title { font-size: 1.1rem; margin: 0 0 0.3rem; }
+.support-cta p { margin: 0 0 0.9rem; color: var(--muted); }
+ul.support-actions { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.75rem; }
+ul.support-actions li, ul.support-actions li + li { margin: 0; padding: 0; }
+.support-actions .btn { text-decoration: none; text-align: center; overflow-wrap: anywhere; }
+.support-actions .btn:not(.btn-primary) { color: var(--text); }
+.support-actions .btn-primary { color: var(--accent-ink); }
+.support-section + .support-section { margin-top: 2.5rem; }
+
 .about-header { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; }
 .about-avatar img { width: 8rem; height: 8rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 5px var(--surface), 0 0 0 9px var(--pixel), 0 0 0 13px var(--pixel-2); }
 
