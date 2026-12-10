@@ -250,6 +250,11 @@ function initHtmx() {
     return false
   }
   document.body.addEventListener('htmx:historyRestore', onNavigated)
+  // Reduced motion (or a hidden tab, where some engines never run the transition callback):
+  // swap directly instead of wrapping it in a View Transition.
+  document.body.addEventListener('htmx:beforeTransition', (e) => {
+    if (prefs.reduceMotion || document.hidden) e.preventDefault()
+  })
   document.body.addEventListener('htmx:afterSettle', (e) => {
     // #main is swapped with outerHTML on boosted navigation, so a new element means a new page.
     if (onNavigated()) return
