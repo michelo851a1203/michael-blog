@@ -46,7 +46,7 @@ Parameters:
   CustomDomainName:
     Type: String
     Default: ''
-    Description: Optional custom domain (e.g. blog.example.com). Requires CertificateArn in the same region.
+    Description: Optional custom domain (e.g. octoapple.dev). Requires an ISSUED ACM CertificateArn in this stack's region (not us-east-1).
   CertificateArn:
     Type: String
     Default: ''
@@ -165,5 +165,8 @@ Outputs:
     Value: !Ref ContentBucket
   CustomDomainUrl:
     Condition: HasDomain
-    Description: Point your DNS (ALIAS/CNAME) at the API Gateway domain shown under "Custom domain names" in the console
     Value: !Sub https://${CustomDomainName}/
+  CustomDomainTarget:
+    Condition: HasDomain
+    Description: CNAME target for CustomDomainName (CI upserts it in Cloudflare; apex works via CNAME flattening)
+    Value: !GetAtt CustomDomain.RegionalDomainName

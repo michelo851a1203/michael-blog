@@ -92,6 +92,17 @@ aws cloudformation deploy --region ap-east-2 --stack-name apple-octopus-blog-git
 
 再到 GitHub repo 的 Settings → Secrets and variables → Actions 設定 `AWS_DEPLOY_ROLE_ARN`、`AWS_CFN_EXEC_ROLE_ARN`、`SITE_URL`(variables)與 `CONTENT_BUCKET`(secret);AdSense 等選填參數也放在 variables。
 
+### 自訂網域(Cloudflare DNS)
+
+`deploy/setup-domain.sh` 一次完成上面的 OIDC 設定、在 ACM 申請憑證(透過 Cloudflare API 自動加驗證記錄),並寫入所有 GitHub variables / secrets:
+
+```bash
+export CLOUDFLARE_API_TOKEN=...      # Cloudflare → My Profile → API Tokens → 「Edit zone DNS」,只限該網域
+AWS_PROFILE=<profile> deploy/setup-domain.sh octoapple.dev <content-bucket>
+```
+
+之後每次部署,CI 都會把 `CUSTOM_DOMAIN_NAME` 的 CNAME(DNS only,apex 由 Cloudflare 自動 flatten)指向 API Gateway 的 regional 網域。憑證走 API Gateway regional endpoint,所以要在 stack 同一區(`ap-east-2`)申請,不是 `us-east-1`。
+
 ## 前端說明
 
 - **htmx**:`hx-boost` 換頁搭配 View Transitions。換頁後焦點會移到新頁面的 `<h1>`,並透過 live region 播報。沒有 JavaScript 時網站一樣能用

@@ -9,4 +9,7 @@ parameter_overrides = [
   "ContentBucketName=apple-octopus-blog-content",
   "SiteUrl=https://blog.example.com",
   "CacheTtlSecs=60",
+  # Custom domain (ACM certificate must be ISSUED, in the same region as the stack):
+  # "CustomDomainName=blog.example.com",
+  # "CertificateArn=arn:aws:acm:<region>:<account>:certificate/<id>",
 ]

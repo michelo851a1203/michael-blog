@@ -8,6 +8,9 @@
 # Optional variables (empty = feature off): ADSENSE_CLIENT, ADSENSE_SLOT_ARTICLE, ADSENSE_SLOT_LIST,
 #   AUTHOR_LINKS, SPONSOR_LINKS, CONTACT_EMAIL, CONTACT_URL, CUSTOM_DOMAIN_NAME, CERTIFICATE_ARN,
 #   CACHE_TTL_SECS.
+# Custom domain on Cloudflare DNS (optional; all three set = CI keeps the CNAME pointed at API Gateway):
+#   vars.CUSTOM_DOMAIN_NAME + vars.CERTIFICATE_ARN (ACM, same region, ISSUED), vars.CLOUDFLARE_ZONE_ID,
+#   secrets.CLOUDFLARE_API_TOKEN (scoped to that zone: Zone → DNS → Edit).
 # CI deploys are the source of truth for stack parameters: a parameter left unset here goes back to
 # the template default, so keep these variables in step with any local deploy/samconfig.toml.
 name: CI/CD
@@ -227,11 +230,47 @@ jobs:
           CONTENT_BUCKET: ${{ secrets.CONTENT_BUCKET }}
         run: aws s3 sync ./content "s3://$CONTENT_BUCKET/" --delete --exclude ".DS_Store" --only-show-errors
 
+      # --- Custom domain DNS (Cloudflare) ------------------------------------------------------
+      # Upserts CUSTOM_DOMAIN_NAME → API Gateway regional hostname as a DNS-only CNAME (Cloudflare
+      # flattens it at the apex). Runs on every deploy so DNS heals itself if the target changes.
+      - name: Point Cloudflare DNS at API Gateway
+        if: vars.CUSTOM_DOMAIN_NAME != ''
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          DOMAIN: ${{ vars.CUSTOM_DOMAIN_NAME }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ZONE_ID" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ZONE_ID not set; manage the DNS record by hand"; exit 0
+          fi
+          target=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$AWS_REGION" \
+            --query "Stacks[0].Outputs[?OutputKey=='CustomDomainTarget'].OutputValue" --output text)
+          if [ -z "$target" ] || [ "$target" = None ]; then
+            echo "::warning::stack has no CustomDomainTarget output yet (run with force_deploy once)"; exit 0
+          fi
+          api="https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/dns_records"
+          auth=(-H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json")
+          body=$(jq -nc --arg n "$DOMAIN" --arg c "$target" \
+            '{type:"CNAME",name:$n,content:$c,ttl:300,proxied:false,comment:"managed by GitHub Actions"}')
+          existing=$(curl -fsS "${auth[@]}" "$api?type=CNAME&name=$DOMAIN")
+          id=$(jq -r '.result[0].id // empty' <<<"$existing")
+          current=$(jq -r '.result[0].content // empty' <<<"$existing")
+          if [ "$current" = "$target" ]; then
+            echo "DNS already $DOMAIN → $target"
+          elif [ -n "$id" ]; then
+            curl -fsS -X PUT "${auth[@]}" "$api/$id" --data "$body" | jq -e .success >/dev/null
+            echo "Updated $DOMAIN → $target"
+          else
+            curl -sS -X POST "${auth[@]}" "$api" --data "$body" | tee /tmp/cf.json | jq -e .success >/dev/null \
+              || { jq -c .errors /tmp/cf.json; echo "::error::create failed (an A/AAAA record on $DOMAIN must be deleted first)"; exit 1; }
+            echo "Created $DOMAIN → $target"
+          fi
+
       - name: Smoke test
         env:
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
           for p in / /sitemap.xml /feed.xml /robots.txt; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-all-errors "$SITE_URL$p")
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 8 --retry-delay 10 --retry-all-errors "$SITE_URL$p")
             echo "$code $p"; [ "$code" = 200 ] || exit 1
           done
