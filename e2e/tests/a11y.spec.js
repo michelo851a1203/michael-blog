@@ -23,7 +23,11 @@ for (const theme of ['light', 'dark']) {
 test('settings panel open state is also accessible', async ({ page }) => {
   await setPrefs(page, { theme: 'dark' })
   await page.goto('/')
+  await expect(page.locator('#settings input[name="theme"][value="dark"]')).toBeChecked() // app.js booted
   await page.locator('summary.settings-toggle').click()
+  // Opening the panel can start the labels' colour transitions (Firefox) from the unchecked colours;
+  // even the 0.01ms reduced-motion duration only ends on the next frame, so let them finish first.
+  await page.waitForFunction(() => document.querySelector('#settings').getAnimations({ subtree: true }).every((a) => a.playState !== 'running'))
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).include('#settings').analyze()
   expect(r.violations.map((x) => x.id)).toEqual([])
 })

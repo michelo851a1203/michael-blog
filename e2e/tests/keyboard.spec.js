@@ -40,6 +40,7 @@ test('tab order follows the visual order and every stop is visible', async ({ pa
 test('settings: keyboard opens panel, arrows change theme, Escape closes and restores focus', async ({ page }) => {
   await setPrefs(page, { theme: 'light' })
   await page.goto('/')
+  await expect(page.locator('#settings input[name="theme"][value="light"]')).toBeChecked() // app.js booted
   const summary = page.locator('summary.settings-toggle')
   await summary.focus()
   await page.keyboard.press('Enter')
