@@ -101,7 +101,7 @@ export CLOUDFLARE_API_TOKEN=...      # Cloudflare → My Profile → API Tokens 
 AWS_PROFILE=<profile> deploy/setup-domain.sh octoapple.dev <content-bucket>
 ```
 
-之後每次部署,CI 都會把 `CUSTOM_DOMAIN_NAME` 的 CNAME(DNS only,apex 由 Cloudflare 自動 flatten)指向 API Gateway 的 regional 網域。憑證走 API Gateway regional endpoint,所以要在 stack 同一區(`ap-east-2`)申請,不是 `us-east-1`。
+之後每次部署,CI 都會把 `CUSTOM_DOMAIN_NAME` 的 CNAME(DNS only,apex 由 Cloudflare 自動 flatten)指向 API Gateway 的 regional 網域。憑證走 API Gateway regional endpoint,所以要在 stack 同一區(`ap-east-2`)申請,不是 `us-east-1`。設定自訂網域後,預設的 `execute-api` 網址會被停用(403),網域是唯一入口。
 
 ## 前端說明
 

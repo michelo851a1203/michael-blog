@@ -83,6 +83,8 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
+      # With a custom domain, it is the only way in: the default execute-api URL returns 403.
+      DisableExecuteApiEndpoint: !If [HasDomain, true, false]
 
   # SAM's HttpApi.Domain does not accept Fn::If, so the optional custom domain
   # is declared with plain API Gateway v2 resources instead.
@@ -159,7 +161,7 @@ Resources:
 
 Outputs:
   ApiUrl:
-    Description: Default API Gateway URL
+    Description: Default API Gateway URL (disabled, returns 403, when CustomDomainName is set)
     Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/
   ContentBucket:
     Value: !Ref ContentBucket
