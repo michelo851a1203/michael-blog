@@ -31,10 +31,13 @@ if aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$oidc_ar
 else
   make_provider=true
 fi
+# Repos with immutable OIDC subjects send repo:<owner>@<id>/<repo>@<id>:… instead of repo:<owner>/<repo>:…
+SUB_PREFIX=$(gh api "repos/$REPO/actions/oidc/customization/sub" -q 'if .use_immutable_subject then .sub_claim_prefix else "" end' 2>/dev/null || true)
 echo "• Deploying $STACK-github (create OIDC provider: $make_provider)"
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK-github" \
   --template-file "$(dirname "$0")/github-oidc.yaml" --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset \
-  --parameter-overrides "GitHubRepo=$REPO" "ContentBucketName=$BUCKET" "StackName=$STACK" "CreateOidcProvider=$make_provider"
+  --parameter-overrides "GitHubRepo=$REPO" "ContentBucketName=$BUCKET" "StackName=$STACK" "CreateOidcProvider=$make_provider" \
+    "GitHubSubPrefix=$SUB_PREFIX"
 out() { aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK-github" \
   --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 DEPLOY_ROLE=$(out GitHubDeployRoleArn)

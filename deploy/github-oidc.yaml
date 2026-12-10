@@ -20,9 +20,16 @@ Parameters:
     AllowedValues: ['true', 'false']
     Default: 'false'
     Description: 'false if token.actions.githubusercontent.com already exists in this account'
+  GitHubSubPrefix:
+    Type: String
+    Default: ''
+    Description: >-
+      Repos using immutable OIDC subjects send sub = repo:<owner>@<id>/<repo>@<id>:...; pass that prefix
+      (gh api repos/<owner>/<repo>/actions/oidc/customization/sub -q .sub_claim_prefix). Empty = legacy only.
 
 Conditions:
   MakeProvider: !Equals [!Ref CreateOidcProvider, 'true']
+  HasSubPrefix: !Not [!Equals [!Ref GitHubSubPrefix, '']]
 
 Resources:
   GitHubOidcProvider:
@@ -115,6 +122,8 @@ Resources:
                 token.actions.githubusercontent.com:sub:
                   - !Sub repo:${GitHubRepo}:ref:refs/heads/main
                   - !Sub repo:${GitHubRepo}:environment:production
+                  - !If [HasSubPrefix, !Sub '${GitHubSubPrefix}:ref:refs/heads/main', !Ref AWS::NoValue]
+                  - !If [HasSubPrefix, !Sub '${GitHubSubPrefix}:environment:production', !Ref AWS::NoValue]
       Policies:
         - PolicyName: blog-deploy
           PolicyDocument:
