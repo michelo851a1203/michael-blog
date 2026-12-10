@@ -54,6 +54,11 @@ Resources:
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
+              # With --role-arn, CloudFormation expands the SAM transform as this role.
+              - Sid: SamTransform
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31
               - Sid: Lambda
                 Effect: Allow
                 Action: lambda:*
@@ -80,6 +85,8 @@ Resources:
                   - iam:PutRolePolicy
                   - iam:DeleteRolePolicy
                   - iam:GetRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:ListAttachedRolePolicies
                   - iam:TagRole
                   - iam:UntagRole
                   - iam:PassRole
