@@ -69,7 +69,17 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Ref ContentBucketName
-      VersioningConfiguration: { Status: Enabled }
+      # No versioning: an overwrite or delete leaves nothing behind to bill. A bucket that once had
+      # versioning can only be Suspended, not turned off, so the rule below purges the old versions
+      # and delete markers left from when it was Enabled (and any that slip in later).
+      VersioningConfiguration: { Status: Suspended }
+      LifecycleConfiguration:
+        Rules:
+          - Id: purge-noncurrent-versions
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 }
+            ExpiredObjectDeleteMarker: true
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 1 }
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true

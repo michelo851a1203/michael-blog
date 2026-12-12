@@ -99,6 +99,8 @@ Resources:
                   - s3:PutBucket*
                   - s3:GetEncryptionConfiguration
                   - s3:PutEncryptionConfiguration
+                  - s3:GetLifecycleConfiguration
+                  - s3:PutLifecycleConfiguration
                   - s3:ListBucket
                 Resource: !Sub arn:aws:s3:::${ContentBucketName}
               - Sid: ReadSamArtifacts
