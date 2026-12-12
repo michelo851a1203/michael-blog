@@ -27,5 +27,9 @@ lambda:         ## build the arm64 Lambda bootstrap (needs cargo-lambda)
 deploy:         ## build + deploy with AWS SAM (needs deploy/samconfig.toml)
 	cd deploy && sam build --beta-features && sam deploy --config-file samconfig.toml
 
-sync:           ## publish ./content to S3 (posts appear within CACHE_TTL_SECS)
-	aws s3 sync ./content s3://$(BUCKET)/ --delete --exclude ".DS_Store"
+# Publishes committed content/ changes FROM..TO (default: last production deployment..HEAD) from
+# git, without listing the bucket. DRY_RUN=1 prints the plan; FROM=--full re-uploads everything.
+sync:           ## publish committed content/ changes to S3 (posts appear within CACHE_TTL_SECS)
+	@from="$(FROM)"; [ -n "$$from" ] || from=$$(deploy/last-deployed-sha.sh); \
+	  [ -n "$$from" ] || { echo "no production deployment found: pass FROM=<commit> or FROM=--full"; exit 1; }; \
+	  deploy/sync-content.sh $(if $(DRY_RUN),--dry-run) $(BUCKET) "$$from" $(or $(TO),HEAD)

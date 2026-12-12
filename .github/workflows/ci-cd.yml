@@ -22,7 +22,11 @@ on:
   workflow_dispatch:
     inputs:
       force_deploy:
-        description: Redeploy the Lambda stack even if no code changed
+        description: Redeploy the Lambda stack even if no code changed (content stays git-diff based)
+        type: boolean
+        default: false
+      content_full_upload:
+        description: Re-upload every file under content/ (recovery only; deletes nothing)
         type: boolean
         default: false
 
@@ -39,29 +43,41 @@ env:
   STACK_NAME: apple-octopus-blog
 
 jobs:
+  # Decides what the deploy job does by diffing git, never by listing S3. The base is the commit of
+  # the last successful production deployment (not github.event.before), so a push whose deploy
+  # failed or was cancelled is picked up by the next one instead of being skipped.
   changes:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: read
     outputs:
-      app: ${{ steps.filter.outputs.app }}
-      content: ${{ steps.filter.outputs.content }}
+      app: ${{ steps.diff.outputs.app }}
+      content: ${{ steps.diff.outputs.content }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
         with:
-          filters: |
-            app:
-              - 'src/**'
-              - 'templates/**'
-              - 'static/**'
-              - 'web/**'
-              - 'build.rs'
-              - 'Cargo.toml'
-              - 'Cargo.lock'
-              - 'deploy/template.yaml'
-              - '.github/workflows/**'
-            content:
-              - 'content/**'
+          fetch-depth: 0
+      - id: diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_UPLOAD: ${{ inputs.content_full_upload || false }}
+        run: |
+          app_paths=(src templates static web build.rs Cargo.toml Cargo.lock deploy/template.yaml .github/workflows)
+          base=$(deploy/last-deployed-sha.sh || true)
+          if [ -n "$base" ] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            echo "Last production deployment: $base"
+            app=true content=diff
+            if git diff --quiet "$base" HEAD -- "${app_paths[@]}"; then app=false; fi
+            if git diff --quiet "$base" HEAD -- content/; then content=none; fi
+          else
+            echo "::warning::No reachable production deployment commit; deploying everything (content: full upload, no deletes)"
+            app=true content=full
+          fi
+          [ "$FULL_UPLOAD" = true ] && content=full
+          echo "app=$app content=$content"
+          { echo "app=$app"; echo "content=$content"; } >>"$GITHUB_OUTPUT"
 
   test:
     name: Rust tests + asset drift
@@ -148,17 +164,20 @@ jobs:
     needs: [changes, test, e2e]
     if: >-
       github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      (needs.changes.outputs.app == 'true' || needs.changes.outputs.content == 'true' || inputs.force_deploy)
+      (needs.changes.outputs.app == 'true' || needs.changes.outputs.content != 'none' || inputs.force_deploy)
     runs-on: ubuntu-latest
     environment: production
     permissions:
       contents: read
+      deployments: read # last deployed commit = base of the content diff
       id-token: write # OIDC: no long-lived AWS keys in GitHub
     concurrency:
       group: deploy-production
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the content sync diffs against the last deployed commit
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -224,11 +243,25 @@ jobs:
             --parameter-overrides "${params[@]}"
 
       # --- Markdown content -------------------------------------------------------------------
-      - name: Sync content/ to S3 (live within CACHE_TTL_SECS)
-        if: needs.changes.outputs.content == 'true' || inputs.force_deploy
+      # One PUT per added/modified file and one DELETE per removed file since the last deployed
+      # commit; S3 is never listed. (`aws s3 sync` re-uploaded everything: a fresh checkout makes
+      # every file look newer than its S3 copy, and each re-upload kept another object version.)
+      - name: Publish content/ changes to S3 from git (live within CACHE_TTL_SECS)
+        if: needs.changes.outputs.content != 'none'
         env:
           CONTENT_BUCKET: ${{ secrets.CONTENT_BUCKET }}
-        run: aws s3 sync ./content "s3://$CONTENT_BUCKET/" --delete --exclude ".DS_Store" --only-show-errors
+          MODE: ${{ needs.changes.outputs.content }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Re-read the base here, inside the deploy-production lock: a deploy that finished after the
+          # changes job ran has moved it. This run's own deployment is in_progress, so it is skipped.
+          base=""
+          [ "$MODE" = full ] || base=$(deploy/last-deployed-sha.sh || true)
+          if [ -n "$base" ] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+            deploy/sync-content.sh "$CONTENT_BUCKET" "$base"
+          else
+            deploy/sync-content.sh "$CONTENT_BUCKET" --full
+          fi
 
       # --- Custom domain DNS (Cloudflare) ------------------------------------------------------
       # Upserts CUSTOM_DOMAIN_NAME → API Gateway regional hostname as a DNS-only CNAME (Cloudflare

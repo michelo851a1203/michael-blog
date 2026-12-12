@@ -63,8 +63,14 @@ make lighthouse     # Lighthouse 行動版與桌面版(伺服器要先在 :3000 
 pip install cargo-lambda   # 或 brew install cargo-lambda/tap/cargo-lambda
 cp deploy/samconfig.example.toml deploy/samconfig.toml   # 改成你的 bucket 名稱與網址
 make deploy
-make sync BUCKET=<你的 bucket>   # 上傳 ./content,約 CACHE_TTL_SECS 秒後就會上線
+make sync BUCKET=<你的 bucket> DRY_RUN=1   # 先看會上傳/刪除哪些檔案
+make sync BUCKET=<你的 bucket>             # 約 CACHE_TTL_SECS 秒後就會上線
 ```
+
+文章同步完全依 git 決定，不會去列 S3：以「上次成功部署到 production 的 commit」為基準做
+`git diff -- content/`，新增或修改的檔案上傳（上傳的是 commit 裡的版本，不是工作目錄），刪除的檔案從
+S3 刪掉，改名視為刪舊檔 + 傳新檔，沒變的檔案完全不動。push 到 main 時 CI 會自動做同一件事。
+`FROM=<commit>` 可指定基準；`FROM=--full` 會重傳全部檔案（只上傳、不刪除，救援用）。
 
 | 環境變數 | 預設值 | 說明 |
 |---|---|---|
