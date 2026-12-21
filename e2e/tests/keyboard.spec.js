@@ -80,6 +80,21 @@ test('htmx boosted navigation moves focus to the new h1 and announces the page',
   await expect(page.locator('h1')).toBeFocused()
 })
 
+test('boosted navigation fades the new page in with a CSS animation, not a view transition', async ({ page }) => {
+  await page.goto('/about')
+  const main = page.locator('#main')
+  await expect(main).not.toHaveAttribute('data-enter') // the initial load is never animated (LCP)
+  await page.locator('#primary-nav a[href="/"]').click()
+  await expect(page.locator('.hero-card')).toBeVisible()
+  await expect(main).toHaveAttribute('data-enter', '')
+  await expect.poll(() => main.evaluate((el) => el.getAnimations().length)).toBe(0)
+  const end = await main.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return [s.opacity, s.transform, s.viewTransitionName ?? 'none', el.getBoundingClientRect().left]
+  })
+  expect(end).toEqual(['1', 'none', 'none', 0])
+})
+
 test('live search filters the list and announces the result count', async ({ page }) => {
   await setPrefs(page)
   await page.goto('/')

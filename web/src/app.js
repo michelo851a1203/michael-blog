@@ -250,10 +250,12 @@ function initHtmx() {
     return false
   }
   document.body.addEventListener('htmx:historyRestore', onNavigated)
-  // Reduced motion (or a hidden tab, where some engines never run the transition callback):
-  // swap directly instead of wrapping it in a View Transition.
-  document.body.addEventListener('htmx:beforeTransition', (e) => {
-    if (prefs.reduceMotion || document.hidden) e.preventDefault()
+  // Entrance animation for the new page (see [data-enter] in styles.css). afterSwap runs in the same
+  // task as the DOM swap, so the new <main> never paints before the animation starts. It is a data
+  // attribute because htmx rewrites `class` on same-id elements when it settles.
+  document.body.addEventListener('htmx:afterSwap', () => {
+    const main = $('#main')
+    if (main && main !== currentMain) main.dataset.enter = ''
   })
   document.body.addEventListener('htmx:afterSettle', (e) => {
     // #main is swapped with outerHTML on boosted navigation, so a new element means a new page.

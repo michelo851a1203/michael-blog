@@ -53,7 +53,7 @@
 <script src="{{ site.htmx_url }}" defer></script>
 <script src="{{ site.app_url }}" defer data-shaders="{{ site.shaders_url }}"></script>
 </head>
-<body class="{{ page.body_class }}" hx-boost="true" hx-target="#main" hx-select="#main" hx-swap="outerHTML transition:true" hx-select-oob="#primary-nav">
+<body class="{{ page.body_class }}" hx-boost="true" hx-target="#main" hx-select="#main" hx-swap="outerHTML" hx-select-oob="#primary-nav">
 <a class="skip-link" href="#main">跳到主要內容</a>
 <div class="sky" aria-hidden="true">
   <canvas class="sky-shader" id="sky-shader"></canvas>

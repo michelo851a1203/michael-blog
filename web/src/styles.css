@@ -305,7 +305,7 @@ main:focus-visible, [tabindex="-1"]:focus-visible { outline: none; box-shadow: n
 .segmented .fs-xl { font-size: 1.25rem; }
 
 /* --- main containers ------------------------------------------------------------------------- */
-.main { flex: 1; width: 100%; padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 3vw, 1.5rem) 4rem; view-transition-name: main; }
+.main { flex: 1; width: 100%; padding: clamp(1rem, 3vw, 2rem) clamp(0.75rem, 3vw, 1.5rem) 4rem; }
 .container { max-width: 76rem; margin: 0 auto; }
 .container.narrow { max-width: 52rem; }
 
@@ -776,11 +776,15 @@ ul.support-actions li, ul.support-actions li + li { margin: 0; padding: 0; }
 }
 
 /* --- motion ---------------------------------------------------------------------------------- */
+/* Full page loads cross-fade the whole viewport (the default root transition, nothing is named). */
 @view-transition { navigation: auto; }
-::view-transition-old(main) { animation: vt-out 0.28s var(--ease-flow) both; }
-::view-transition-new(main) { animation: vt-in 0.45s var(--ease-out) both; }
-@keyframes vt-out { to { opacity: 0; transform: translateY(-12px) scale(0.99); filter: blur(3px); } }
-@keyframes vt-in { from { opacity: 0; transform: translateY(18px) scale(0.99); filter: blur(4px); } }
+/* Boosted (htmx) navigation: the swapped-in <main> fades in while rising a little. This is a plain
+   CSS animation rather than a named View Transition on purpose: iOS Safari mis-places the snapshot
+   of a <main> whose content has clipped overflow (the hero's oversized rotating wheel), so the home
+   page first appeared shifted to the right and then jumped into place. app.js sets data-enter only on
+   a swapped-in <main>, never on the initial load, so LCP / CLS are unaffected. */
+.main[data-enter] { animation: page-in 0.4s var(--ease-out); }
+@keyframes page-in { from { opacity: 0; transform: translateY(16px); } }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {

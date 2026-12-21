@@ -111,7 +111,7 @@ AWS_PROFILE=<profile> deploy/setup-domain.sh octoapple.dev <content-bucket>
 
 ## 前端說明
 
-- **htmx**:`hx-boost` 換頁搭配 View Transitions。換頁後焦點會移到新頁面的 `<h1>`,並透過 live region 播報。沒有 JavaScript 時網站一樣能用
+- **htmx**:`hx-boost` 換頁時新的 `<main>` 以 CSS 動畫淡入並由下方滑入(不用具名 View Transition,iOS Safari 的快照會錯位)。換頁後焦點會移到新頁面的 `<h1>`,並透過 live region 播報。沒有 JavaScript 時網站一樣能用
 - **shaders.com**:用的是 `shaders` npm 套件(MIT 引擎,免費元件不需登入),由 `web/build.mjs` 只打包 `MeshGradient` 和 `Pixelate`,約 250 KB(brotli)。使用者第一次互動後才延遲載入;沒有 WebGPU 的瀏覽器會改用 CSS 漸層
 - **像素場景**:`web/src/scene.js` 用 Canvas 2D 以低解析度繪製,約 12 fps。分頁不在前景時暫停;使用者偏好減少動態時只畫一張靜止畫面
 - 所有靜態檔都在編譯時嵌入 binary,並預先壓縮成 br/gz,網址帶內容雜湊、設定為 immutable 快取
