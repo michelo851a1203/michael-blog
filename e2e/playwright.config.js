@@ -6,6 +6,9 @@ export default defineConfig({
   testDir: './tests',
   timeout: 60_000,
   fullyParallel: true,
+  // WebKit on the Linux CI runners occasionally never gets a response to a navigation (the request just
+  // hangs until the test timeout). Retry there; a test that only passes on retry is reported as flaky.
+  retries: process.env.CI ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'report' }]],
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure' },
   webServer: [
